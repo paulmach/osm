@@ -15,6 +15,7 @@ type Actions []Action
 // Action is an explicit create, modify or delete action with
 // old and new data if applicable. Different properties of this
 // struct will be populated depending on the action.
+//
 //	Create: da.OSM will contain the new element
 //	Modify: da.Old and da.New will contain the old and new elements.
 //	Delete: da.Old and da.New will contain the old and new elements.
@@ -88,7 +89,7 @@ func (a Action) MarshalXML(e *xml.Encoder, start xml.StartElement) error {
 	}
 
 	if a.OSM != nil {
-		if err := a.OSM.marshalInnerElementsXML(e); err != nil {
+		if err := a.marshalInnerElementsXML(e); err != nil {
 			return err
 		}
 	}

@@ -1,5 +1,29 @@
-issues:
-  exclude-rules:
-    - path: '(.+)_test\.go'
-      linters:
-        - errcheck
+version: "2"
+linters:
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - linters:
+          - errcheck
+        path: (.+)_test\.go
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+  settings:
+    staticcheck:
+      checks:
+        - "all"
+        - "-QF1003" # disable only QF1003 (or use "-QF*" to disable all quickfix
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
