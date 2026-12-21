@@ -83,10 +83,7 @@ func addUpdate(
 		return actions, nil
 	}
 
-	currentVisible := true
-	if actionType == osm.ActionDelete {
-		currentVisible = false
-	}
+	currentVisible := actionType != osm.ActionDelete
 
 	for _, n := range o.Nodes {
 		old, err := findPreviousNode(ctx, n, ds, ignoreMissing)
