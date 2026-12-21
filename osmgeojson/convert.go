@@ -394,7 +394,7 @@ func hasInterestingTags(tags osm.Tags, ignore map[string]string) bool {
 	for _, tag := range tags {
 		k, v := tag.Key, tag.Value
 		if !osm.UninterestingTags[k] &&
-			(ignore == nil || !(ignore[k] == "true" || ignore[k] == v)) {
+			(ignore == nil || (ignore[k] != "true" && ignore[k] != v)) {
 			return true
 		}
 	}
