@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [v0.9.0](https://github.com/paulmach/osm/compare/v0.9.0...v0.10.0) - 2026-12-21
+## [v0.10.0](https://github.com/paulmach/osm/compare/v0.9.0...v0.10.0) - 2026-12-21
 
 ### Changed
 
