@@ -2,11 +2,55 @@ package osm
 
 import (
 	"bytes"
+	"encoding/json"
 	"encoding/xml"
 	"reflect"
 	"testing"
 	"time"
 )
+
+func TestChangesetCounts(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		data string
+		want [4]int
+	}{
+		{"API JSON", `{"changes_count":6,"created_count":1,"modified_count":2,"deleted_count":3}`, [4]int{6, 1, 2, 3}},
+		{"API XML", `<changeset changes_count="6" created_count="1" modified_count="2" deleted_count="3"/>`, [4]int{6, 1, 2, 3}},
+		{"legacy JSON", `{"num_changes":7}`, [4]int{7}},
+		{"legacy XML", `<changeset num_changes="7"/>`, [4]int{7}},
+		{"zero JSON", `{"changes_count":0,"num_changes":7}`, [4]int{}},
+		{"zero XML", `<changeset num_changes="7" changes_count="0"/>`, [4]int{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			encode, decode := json.Marshal, json.Unmarshal
+			if tc.data[0] == '<' {
+				encode, decode = xml.Marshal, xml.Unmarshal
+			}
+			var c Changeset
+			if err := decode([]byte(tc.data), &c); err != nil {
+				t.Fatal(err)
+			}
+			if got := [4]int{c.ChangesCount, c.CreatedCount, c.ModifiedCount, c.DeletedCount}; got != tc.want {
+				t.Errorf("counts = %v, want %v", got, tc.want)
+			}
+			data, err := encode(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want[0] != 0 && !bytes.Contains(data, []byte("num_changes")) {
+				t.Errorf("missing legacy num_changes in %s", data)
+			}
+			var roundTrip Changeset
+			if err := decode(data, &roundTrip); err != nil {
+				t.Fatal(err)
+			}
+			if got := [4]int{roundTrip.ChangesCount, roundTrip.CreatedCount, roundTrip.ModifiedCount, roundTrip.DeletedCount}; got != tc.want {
+				t.Errorf("round trip counts = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
 
 func TestChangesets(t *testing.T) {
 	data := []byte(`

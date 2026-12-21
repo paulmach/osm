@@ -26,6 +26,9 @@ type Changeset struct {
 	ClosedAt      time.Time            `xml:"closed_at,attr" json:"closed_at"`
 	Open          bool                 `xml:"open,attr" json:"open"`
 	ChangesCount  int                  `xml:"num_changes,attr,omitempty" json:"num_changes,omitempty"`
+	CreatedCount  int                  `xml:"created_count,attr,omitempty" json:"created_count,omitempty"`
+	ModifiedCount int                  `xml:"modified_count,attr,omitempty" json:"modified_count,omitempty"`
+	DeletedCount  int                  `xml:"deleted_count,attr,omitempty" json:"deleted_count,omitempty"`
 	MinLat        float64              `xml:"min_lat,attr" json:"min_lat,omitempty"`
 	MaxLat        float64              `xml:"max_lat,attr" json:"max_lat,omitempty"`
 	MinLon        float64              `xml:"min_lon,attr" json:"min_lon,omitempty"`
@@ -35,6 +38,38 @@ type Changeset struct {
 	Discussion    *ChangesetDiscussion `xml:"discussion,omitempty" json:"discussion,omitempty"`
 
 	Change *Change `xml:"-" json:"change,omitempty"`
+}
+
+// UnmarshalJSON accepts the API's changes_count and the legacy num_changes.
+func (c *Changeset) UnmarshalJSON(data []byte) error {
+	type Fields Changeset
+	in := struct {
+		*Fields
+		APICount *int `json:"changes_count"`
+	}{Fields: (*Fields)(c)}
+	if err := unmarshalJSON(data, &in); err != nil {
+		return err
+	}
+	if in.APICount != nil {
+		c.ChangesCount = *in.APICount
+	}
+	return nil
+}
+
+// UnmarshalXML accepts changes_count from the API and num_changes from replication.
+func (c *Changeset) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+	type Fields Changeset
+	in := struct {
+		*Fields
+		APICount *int `xml:"changes_count,attr"`
+	}{Fields: (*Fields)(c)}
+	if err := d.DecodeElement(&in, &start); err != nil {
+		return err
+	}
+	if in.APICount != nil {
+		c.ChangesCount = *in.APICount
+	}
+	return nil
 }
 
 // ObjectID returns the object id of the changeset.
