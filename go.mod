@@ -7,7 +7,7 @@ require (
 	github.com/paulmach/orb v0.12.0
 	github.com/paulmach/protoscan v0.2.1
 	golang.org/x/time v0.16.0
-	google.golang.org/protobuf v1.36.11
+	google.golang.org/protobuf v1.36.12
 )
 
 require go.mongodb.org/mongo-driver v1.17.4 // indirect
