@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.9.0](https://github.com/paulmach/osm/compare/v0.9.0...v0.10.0) - 2026-12-21
+
+### Changed
+
+-   update dependencies, go to 1.26 by [@paulmach](https://github.com/paulmach)
+-   update github actions and golangci-lint by [@paulmach](https://github.com/paulmach) in https://github.com/paulmach/osm/pull/84
+
+### Added
+
+-   Include response body in osmapi HTTP error types by [@ptxmac](https://github.com/ptxmac) in https://github.com/paulmach/osm/pull/81
+-   Decode OpenStreetMap API changeset counts in JSON and XML by [@Terru03](https://github.com/Terru03) in https://github.com/paulmach/osm/pull/83
+
+### Fixed
+-   osmpbf: bounds-check string table indexes to avoid decoder panic by [@ChrisJr404](https://github.com/ChrisJr404) in https://github.com/paulmach/osm/pull/79
+
 ## [v0.9.0](https://github.com/paulmach/osm/compare/v0.8.0...v0.9.0) - 2025-10-13
 
 ### Changed
