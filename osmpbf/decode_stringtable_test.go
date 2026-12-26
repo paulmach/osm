@@ -71,7 +71,7 @@ const outOfRangeIndex = 5
 
 // TestOutOfRangeStringTableIndex verifies that a string table index pointing
 // past the end of the table produces an error instead of panicking the
-// decoder. The key/value/role/user fields of ways, relations and dense nodes
+// decoder. The key/value/role/user fields of nodes, ways, relations and dense nodes
 // are all indexes into the block's string table and are attacker controlled.
 func TestOutOfRangeStringTableIndex(t *testing.T) {
 	cases := []struct {
@@ -93,6 +93,16 @@ func TestOutOfRangeStringTableIndex(t *testing.T) {
 				RolesSid: []int32{outOfRangeIndex},
 				Memids:   []int64{1},
 				Types:    []osmpbf.Relation_MemberType{osmpbf.Relation_NODE},
+			}}},
+		},
+		{
+			name: "node tag",
+			group: &osmpbf.PrimitiveGroup{Nodes: []*osmpbf.Node{{
+				Id:   proto.Int64(1),
+				Keys: []uint32{outOfRangeIndex},
+				Vals: []uint32{outOfRangeIndex},
+				Lat:  proto.Int64(0),
+				Lon:  proto.Int64(0),
 			}}},
 		},
 		{

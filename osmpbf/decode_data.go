@@ -149,13 +149,31 @@ func (dec *dataDecoder) scanPrimitiveBlock(data []byte) error {
 func (dec *dataDecoder) scanPrimitiveGroup(data []byte) error {
 	msg := protoscan.New(data)
 
+	node := &osm.Node{Visible: true}
 	way := &osm.Way{Visible: true}
 	relation := &osm.Relation{Visible: true}
 
 	for msg.Next() {
 		fn := msg.FieldNumber()
-		if fn == 1 {
-			panic("nodes are not supported, currently untested")
+		if fn == 1 && !dec.scanner.SkipNodes {
+			data, err := msg.MessageData()
+			if err != nil {
+				return err
+			}
+
+			err = dec.scanNode(data, node)
+			if err != nil {
+				return err
+			}
+
+			if dec.scanner.FilterNode == nil || dec.scanner.FilterNode(node) {
+				dec.q = append(dec.q, node)
+				node = &osm.Node{Visible: true}
+			} else {
+				*node = osm.Node{Visible: true}
+			}
+
+			continue
 		}
 
 		if fn == 2 && !dec.scanner.SkipNodes {
@@ -509,6 +527,137 @@ func (dec *dataDecoder) extractDenseNodes() error {
 		} else {
 			// skip unwanted nodes
 			*n = osm.Node{Visible: true, Tags: n.Tags[:0]}
+		}
+	}
+
+	return nil
+}
+
+// scanNode decodes a plain, i.e. not dense, node.
+func (dec *dataDecoder) scanNode(data []byte, node *osm.Node) error {
+	st := dec.primitiveBlock.GetStringtable().GetS()
+	granularity := int64(dec.primitiveBlock.GetGranularity())
+	dateGranularity := int64(dec.primitiveBlock.GetDateGranularity())
+
+	latOffset := dec.primitiveBlock.GetLatOffset()
+	lonOffset := dec.primitiveBlock.GetLonOffset()
+
+	msg := protoscan.New(data)
+
+	var foundID, foundKeys, foundVals, foundLat, foundLon bool
+	for msg.Next() {
+		var i64 int64
+		var err error
+
+		switch msg.FieldNumber() {
+		case 1:
+			i64, err = msg.Sint64()
+			node.ID = osm.NodeID(i64)
+			foundID = true
+		case 2:
+			dec.keys, err = msg.Iterator(dec.keys)
+			foundKeys = true
+		case 3:
+			dec.vals, err = msg.Iterator(dec.vals)
+			foundVals = true
+		case 4: // info
+			d, err := msg.MessageData()
+			if err != nil {
+				return err
+			}
+
+			info := protoscan.New(d)
+			for info.Next() {
+				switch info.FieldNumber() {
+				case 1:
+					v, err := info.Int32()
+					if err != nil {
+						return err
+					}
+					node.Version = int(v)
+				case 2:
+					v, err := info.Int64()
+					if err != nil {
+						return err
+					}
+					millisec := time.Duration(v*dateGranularity) * time.Millisecond
+					node.Timestamp = time.Unix(0, millisec.Nanoseconds()).UTC()
+				case 3:
+					v, err := info.Int64()
+					if err != nil {
+						return err
+					}
+					node.ChangesetID = osm.ChangesetID(v)
+				case 4:
+					v, err := info.Int32()
+					if err != nil {
+						return err
+					}
+					node.UserID = osm.UserID(v)
+				case 5:
+					v, err := info.Uint32()
+					if err != nil {
+						return err
+					}
+					user, err := stringTableString(st, int(v))
+					if err != nil {
+						return err
+					}
+					node.User = user
+				case 6:
+					v, err := info.Bool()
+					if err != nil {
+						return err
+					}
+					node.Visible = v
+				default:
+					info.Skip()
+				}
+			}
+
+			if info.Err() != nil {
+				return info.Err()
+			}
+		case 8:
+			i64, err = msg.Sint64()
+			node.Lat = 1e-9 * float64(latOffset+(granularity*i64))
+			foundLat = true
+		case 9:
+			i64, err = msg.Sint64()
+			node.Lon = 1e-9 * float64(lonOffset+(granularity*i64))
+			foundLon = true
+		default:
+			msg.Skip()
+		}
+
+		if err != nil {
+			return err
+		}
+	}
+
+	if msg.Err() != nil {
+		return msg.Err()
+	}
+
+	if !foundID {
+		return errors.New("osmpbf: node did not contain an id")
+	}
+
+	// deleted nodes do not have a location
+	if node.Visible && !foundLat {
+		return errors.New("osmpbf: node did not contain a latitude")
+	}
+
+	if node.Visible && !foundLon {
+		return errors.New("osmpbf: node did not contain a longitude")
+	}
+
+	// possible for node to not have tags
+	if foundKeys && foundVals {
+		var err error
+		node.Tags, err = scanTags(st, dec.keys, dec.vals)
+		if err != nil {
+			return err
 		}
 	}
 
