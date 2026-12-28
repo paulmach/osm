@@ -196,7 +196,7 @@ func (dec *decoder) Start(n int) error {
 			i = (i + 1) % n
 		}
 
-		for dec.ctx.Err() == nil || err == nil {
+		for dec.ctx.Err() == nil && err == nil {
 			input := dec.inputs[i]
 			i = (i + 1) % n
 

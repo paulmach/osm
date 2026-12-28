@@ -2,6 +2,7 @@ package osmpbf
 
 import (
 	"context"
+	"io"
 	"os"
 	"reflect"
 	"sync/atomic"
@@ -76,6 +77,38 @@ func TestScanner_intermediateStart(t *testing.T) {
 		t.Errorf("incorrect first id, got %v", id)
 	}
 	scanner.Close()
+}
+
+func TestScanner_closeStopsReading(t *testing.T) {
+	f, err := os.Open(Delaware)
+	if err != nil {
+		t.Fatalf("could not open file: %v", err)
+	}
+	defer f.Close()
+
+	info, err := f.Stat()
+	if err != nil {
+		t.Fatalf("could not stat file: %v", err)
+	}
+
+	scanner := New(context.Background(), f, 1)
+	if !scanner.Scan() {
+		t.Fatalf("should read one object: %v", scanner.Err())
+	}
+
+	if err := scanner.Close(); err != nil {
+		t.Fatalf("close error: %v", err)
+	}
+
+	// Close waits for the goroutines, so the file position is final here.
+	pos, err := f.Seek(0, io.SeekCurrent)
+	if err != nil {
+		t.Fatalf("could not get file position: %v", err)
+	}
+
+	if pos > info.Size()/2 {
+		t.Errorf("read %d of %d bytes after closing early", pos, info.Size())
+	}
 }
 
 func TestScanner_context(t *testing.T) {
