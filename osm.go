@@ -303,7 +303,10 @@ func (o *OSM) UnmarshalJSON(data []byte) error {
 		return err
 	}
 
-	o.Version = fmt.Sprintf("%v", s.Version)
+	o.Version = ""
+	if s.Version != nil {
+		o.Version = fmt.Sprintf("%v", s.Version)
+	}
 	o.Generator = s.Generator
 	o.Copyright = s.Copyright
 	o.Attribution = s.Attribution
