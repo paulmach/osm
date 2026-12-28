@@ -299,3 +299,16 @@ func TestOSM_MarshalXML(t *testing.T) {
 		t.Errorf("incorrect marshal, got: %s", string(data))
 	}
 }
+
+func TestOSM_UnmarshalJSON_noVersion(t *testing.T) {
+	for _, data := range []string{`{"elements":[]}`, `{"version":null,"elements":[]}`} {
+		o := &OSM{}
+		if err := json.Unmarshal([]byte(data), o); err != nil {
+			t.Fatalf("unmarshal error: %v", err)
+		}
+
+		if o.Version != "" {
+			t.Errorf("incorrect version: %q", o.Version)
+		}
+	}
+}
