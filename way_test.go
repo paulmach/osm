@@ -174,8 +174,12 @@ func TestWay_LineString(t *testing.T) {
 	if !ls.Equal(expected) {
 		t.Errorf("incorrect linestring: %v", ls)
 	}
+	if got := w.LineStringAt(time.Time{}); !got.Equal(expected) {
+		t.Errorf("incorrect linestring without updates: %v", got)
+	}
 
 	w.Updates = Updates{
+		{Index: -1}, // out of range
 		{
 			Index:     1,
 			Timestamp: time.Time{},
@@ -208,6 +212,43 @@ func TestWay_LineString(t *testing.T) {
 
 	if !ls.Equal(expected) {
 		t.Errorf("incorrect line: %v", ls)
+	}
+}
+
+func TestWay_LineStringAt(t *testing.T) {
+	at := time.Unix(100, 0)
+	newWay := func() Way {
+		return Way{
+			Nodes: WayNodes{
+				{ID: 1, Lon: 1, Lat: 2},
+				{ID: 2},
+				{ID: 3, Version: 1, Lon: 5, Lat: 6},
+			},
+			Updates: Updates{
+				{Index: 1, Timestamp: at, Version: 1, Lon: 3, Lat: 4},
+				{Index: 1, Timestamp: at.Add(time.Second), Lon: 8, Lat: 9},
+				{Index: 1, Timestamp: at.Add(time.Second), Version: 2},
+				{Index: 1, Timestamp: at.Add(2 * time.Second), Lon: 7},
+				{Index: 1, Timestamp: at.Add(3 * time.Second)},
+				// Updates can be sorted by index instead of time.
+				{Index: 2, Timestamp: at.Add(2 * time.Second)},
+			},
+		}
+	}
+
+	w := newWay()
+	for _, offset := range []time.Duration{-time.Nanosecond, 0, time.Second, 2 * time.Second, 3 * time.Second} {
+		query := at.Add(offset)
+		applied := newWay()
+		if err := applied.ApplyUpdatesUpTo(query); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := w.LineStringAt(query), applied.LineString(); !got.Equal(want) {
+			t.Errorf("at offset %v: got %v, want %v", offset, got, want)
+		}
+		if !reflect.DeepEqual(w, newWay()) {
+			t.Fatal("LineStringAt modified the way")
+		}
 	}
 }
 

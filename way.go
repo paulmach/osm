@@ -161,40 +161,39 @@ func (w *Way) LineString() orb.LineString {
 	return ls
 }
 
-// LineStringAt will return the LineString from the annotated points at
-// the given time. It will apply to the updates upto and including the give time.
+// LineStringAt returns the annotated points after applying updates up to
+// and including t, without modifying the way.
 func (w *Way) LineStringAt(t time.Time) orb.LineString {
-	// linestring with all the zeros
-	ls := make(orb.LineString, 0, len(w.Nodes))
-	for _, n := range w.Nodes {
-		ls = append(ls, n.Point())
+	if len(w.Updates) == 0 {
+		return w.LineString()
+	}
+
+	// Keep the original indices until all updates have been applied.
+	ls := make(orb.LineString, len(w.Nodes))
+	versioned := make([]bool, len(w.Nodes))
+	for i, n := range w.Nodes {
+		ls[i] = n.Point()
+		versioned[i] = n.Version != 0
 	}
 
 	for _, u := range w.Updates {
-		if u.Timestamp.After(t) {
-			break
-		}
-
-		if u.Index >= len(ls) {
+		if u.Timestamp.After(t) || u.Index < 0 || u.Index >= len(ls) {
 			continue
 		}
 
-		ls[u.Index][0] = u.Lon
-		ls[u.Index][1] = u.Lat
+		ls[u.Index] = orb.Point{u.Lon, u.Lat}
+		versioned[u.Index] = u.Version != 0
 	}
 
-	// remove all the zeros
-	count := 0
-	for i := range ls {
-		if n := w.Nodes[i]; n.Version == 0 && n.Lon == 0 && n.Lat == 0 {
-			continue
+	// A version distinguishes a point at (0, 0) from an unannotated node.
+	result := ls[:0]
+	for i, p := range ls {
+		if versioned[i] || p != (orb.Point{}) {
+			result = append(result, p)
 		}
-
-		ls[count] = ls[i]
-		count++
 	}
 
-	return ls[:count]
+	return result
 }
 
 // Bounds computes the bounds for the given way nodes.
